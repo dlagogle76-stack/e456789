@@ -1,0 +1,36 @@
+name: SSH-Tunnel-LHR
+on: [push]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Setup SSH
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-server
+          sudo mkdir -p /var/run/sshd
+          # Настраиваем SSH на порт 22
+          echo "PermitRootLogin yes" | sudo tee -a /etc/ssh/sshd_config
+          echo "PasswordAuthentication yes" | sudo tee -a /etc/ssh/sshd_config
+          echo "root:password123" | sudo chpasswd
+          sudo service ssh start
+
+      - name: Start Tunnel
+        run: |
+          # Используем nohup и & для запуска в фоне
+          # -R 80:localhost:22 пробрасывает порт
+          # -o StrictHostKeyChecking=no убирает запрос на подтверждение ключа
+          nohup ssh -o StrictHostKeyChecking=no -R 80:localhost:22 ssh.localhost.run > lhr.log 2>&1 &
+          
+          echo "Ждем запуска туннеля..."
+          sleep 10
+          
+          # Выводим логи, чтобы ты увидел свой адрес в консоли GitHub
+          cat lhr.log
+
+      - name: Keep Alive
+        run: sleep 6h
